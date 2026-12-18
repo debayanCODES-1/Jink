@@ -1,0 +1,34 @@
+services:
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run jink init first}
+    command: ["sh", "-ec", 'exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"']
+    volumes:
+      - data:/data
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+  jink:
+    build: .
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      JINK_ADDR: 0.0.0.0:8080
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Run jink init first}@redis:6379/0
+      JINK_READER: ${JINK_READER:?Run jink init first}
+      JINK_WRITER: ${JINK_WRITER:?Run jink init first}
+      JINK_AUDITOR: ${JINK_AUDITOR:?Run jink init first}
+      JINK_SIGNING_KEY: ${JINK_SIGNING_KEY:?Run jink init first}
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+volumes:
+  data:

@@ -1,0 +1,7 @@
+.env
+.env.*
+jink
+jink.exe
+*.rdb
+*.aof
+coverage.out

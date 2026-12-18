@@ -1,0 +1,39 @@
+name: Jink CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s
+          --health-timeout 2s
+          --health-retries 10
+    env:
+      JINK_TEST_REDIS_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l *.go)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: go build -o jink .
+      - name: Smoke test Docker Compose
+        run: |
+          umask 077
+          ./jink init > .env
+          docker compose up --build -d
+          curl --retry 15 --retry-connrefused --retry-delay 2 --fail http://127.0.0.1:8080/healthz
+      - name: Exercise the running service
+        shell: pwsh
+        run: ./demo.ps1
+      - if: always()
+        run: docker compose down -v
