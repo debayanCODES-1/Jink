@@ -18,8 +18,8 @@ jobs:
     env:
       JINK_TEST_REDIS_URL: redis://127.0.0.1:6379/0
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - run: test -z "$(gofmt -l *.go)"
@@ -35,5 +35,5 @@ jobs:
       - name: Exercise the running service
         shell: pwsh
         run: ./demo.ps1
-      - if: always()
+      - if: always() && hashFiles('compose.yaml') != ''
         run: docker compose down -v
